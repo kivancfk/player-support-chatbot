@@ -23,11 +23,20 @@ jobs:
           persist-credentials: false
       - name: Start local Ollama on the runner
         run: |
-          docker run --detach --name ollama --publish 127.0.0.1:11434:11434 ollama/ollama:latest
-          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:11434/api/version
-          docker inspect --format '{{.Image}}' ollama
-          docker exec ollama ollama pull "$OLLAMA_MODEL"
-          docker exec ollama ollama list
+          ollama_dir="$RUNNER_TEMP/ollama"
+          mkdir -p "$ollama_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://ollama.com/download/ollama-linux-amd64.tar.zst | tar --zstd -x -C "$ollama_dir"
+          export PATH="$ollama_dir/bin:$PATH"
+          OLLAMA_HOST=127.0.0.1:11434 nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          if ! curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
+            --max-time 3 http://127.0.0.1:11434/api/version; then
+            cat "$RUNNER_TEMP/ollama.log"
+            exit 1
+          fi
+          echo
+          ollama pull "$OLLAMA_MODEL"
+          ollama list
       - name: Compare the original prompts
         run: |
           if [[ "$MODEL_SIZE" == "7b" ]]; then
