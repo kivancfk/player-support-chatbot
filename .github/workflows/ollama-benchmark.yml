@@ -1,0 +1,53 @@
+name: Ollama prompt benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [1.5b, 7b]
+    env:
+      OLLAMA_MODEL: qwen2.5:${{ matrix.size }}-instruct
+      MODEL_SIZE: ${{ matrix.size }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Start local Ollama on the runner
+        run: |
+          docker run --detach --name ollama --publish 127.0.0.1:11434:11434 ollama/ollama:latest
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:11434/api/version
+          docker inspect --format '{{.Image}}' ollama
+          docker exec ollama ollama pull "$OLLAMA_MODEL"
+          docker exec ollama ollama list
+      - name: Compare the original prompts
+        run: |
+          if [[ "$MODEL_SIZE" == "7b" ]]; then
+            python3 benchmark.py --model "$OLLAMA_MODEL" --output "results/ollama-$MODEL_SIZE-original.jsonl"
+          fi
+          python3 benchmark.py --model "$OLLAMA_MODEL" --cases-file cases-holdout.json --output "results/ollama-$MODEL_SIZE-holdout.jsonl"
+      - name: Log raw replies for verification
+        if: always()
+        run: |
+          shopt -s nullglob
+          for file in results/*.jsonl; do
+            while IFS= read -r row; do
+              printf 'BENCHMARK_JSON %s %s\n' "$(basename "$file")" "$row"
+            done < "$file"
+          done
+      - name: Save raw benchmark replies
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ollama-${{ matrix.size }}-benchmark
+          path: results/*.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
