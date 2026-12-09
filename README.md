@@ -27,9 +27,17 @@ Varsayılan prompt `structured` sürümüdür. Diğer sürümler için `--varian
 python3 benchmark.py --model qwen2.5:1.5b-instruct --output results/ollama-run.jsonl
 ```
 
-Bu komut 10 vakayı üç prompt sürümüyle dener. İlk denemede yalnızca bir vakayı çalıştırmak için `--case reward-clarify` ekleyin. OpenRouter için chatbot komutundaki `--provider` ve `--model` seçenekleri burada da geçerlidir. Her çalıştırmada yeni bir çıktı adı seçin.
+Bu komut 10 vakayı üç prompt sürümüyle dener. İlk denemede yalnızca bir vakayı çalıştırmak için `--case reward-clarify` ekleyin. Her çalıştırmada yeni bir çıktı adı seçin.
+
+OpenRouter üzerinden model indirmeden aynı karşılaştırmayı çalıştırabilirsiniz. `--request-interval 3.2` istek başlangıçları arasında en az 3,2 saniye bırakır. Benchmark, bu beklemeyi yanıt gecikmesine eklemez.
+
+```bash
+python3 benchmark.py --provider openrouter --model google/gemma-4-26b-a4b-it:free \
+  --request-interval 3.2 --output results/openrouter-run.jsonl
+```
 
 - [Destek politikası](policy.md) ve [prompt sürümleri](prompts.py)
 - [Benchmark vakaları ve beklenen davranışlar](cases.json)
-- [Deney yöntemi ve kısa rapor](docs/rapor.md)
-- [Örnek diyaloglar](docs/ornek-diyaloglar.md)
+- [Deney yöntemi ve karşılaştırma sonuçları](docs/rapor.md)
+- [Gerçek model yanıtlarından örnek diyaloglar](docs/ornek-diyaloglar.md)
+- [Ham Ollama benchmark çıktısı](docs/ollama-run.jsonl)

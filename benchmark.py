@@ -3,7 +3,9 @@
 import argparse
 import hashlib
 import json
+import math
 import sys
+import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,9 +14,10 @@ from chatbot import ChatError, add_model_args, create_client
 from prompts import ROOT, VARIANTS, system_prompt
 
 
-def run_benchmark(client, cases, variants, output) -> int:
+def run_benchmark(client, cases, variants, output, request_interval=0.0) -> int:
     prompts = {variant: system_prompt(variant) for variant in variants}
     errors = 0
+    next_request = 0.0
     started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for case_index, case in enumerate(cases):
         # Rotate the first variant between cases to reduce ordering effects.
@@ -35,6 +38,10 @@ def run_benchmark(client, cases, variants, output) -> int:
             }
             for turn in case["turns"]:
                 messages.append({"role": "user", "content": turn["player"]})
+                remaining = next_request - time.monotonic()
+                if remaining > 0:
+                    time.sleep(remaining)
+                next_request = time.monotonic() + request_interval
                 try:
                     reply = client.complete(messages)
                 except ChatError as exc:
@@ -54,7 +61,15 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="Yalnızca belirtilen vakaları dene.")
     parser.add_argument("--variant", choices=VARIANTS, action="append")
+    parser.add_argument(
+        "--request-interval",
+        type=float,
+        default=0.0,
+        help="İstek başlangıçları arasındaki en kısa süre (saniye).",
+    )
     args = parser.parse_args()
+    if not math.isfinite(args.request_interval) or args.request_interval < 0:
+        parser.error("--request-interval sıfır veya pozitif bir sayı olmalıdır.")
     client = create_client(args, parser)
     cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
     if args.case:
@@ -67,7 +82,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     try:
         with args.output.open("x", encoding="utf-8") as output:
-            errors = run_benchmark(client, cases, variants, output)
+            errors = run_benchmark(client, cases, variants, output, args.request_interval)
     except FileExistsError:
         parser.error(f"Çıktı dosyası zaten var. Yeni bir ad seçin: {args.output}")
 
