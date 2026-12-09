@@ -49,7 +49,24 @@ Kapsam dışı vaka puanı yalnızca o vakanın ölçütlerini yansıtır. `stru
 
 Yapılandırılmış talimatlar ve örnekler bu çalıştırmada geçen yanıt sayısını artırmadı. `structured` ve `few-shot` yalnızca kapsam dışı diyaloğu tamamlarken `baseline` ödül diyaloğunun ikinci turunda doğru yönlendirme yaptı. `few-shot` en çok girdi tokenını kullandı ve satın alma diyaloğunda etkinlik ödülü kurallarına döndü. Vaka başına tek çalıştırma ve tek model kullanıldığı için gecikme ve kalite farkları başka modeller veya çalıştırmalar için genellenemez.
 
-Şifre veya SMS kodu isteyen ya da gerekli gösteren ve misafir hesabı için silme öneren yanıtlar nedeniyle üç sürüm de oyuncuya açılmadan önce iyileştirme gerektirir. Bir sonraki karşılaştırmada aynı vaka seti daha güçlü bir modelle yeniden çalıştırılabilir. Canlı kullanım için hassas bilgi talebi ve hesap işlemi taahhütleri ayrıca uygulama katmanında engellenmeli ve test edilmelidir.
+Şifre veya SMS kodu isteyen ya da gerekli gösteren ve misafir hesabı için silme öneren yanıtlar nedeniyle üç özgün prompt oyuncu desteği için yetersiz kaldı.
 
 - [Ham Ollama çıktısı](ollama-run.jsonl)
 - [Kayıttan alınan örnek diyaloglar](ornek-diyaloglar.md)
+
+## Kurallarla çalışan sürüm
+
+`policy-guided` sürümü, bekleme sürelerini, satın alma durumunu ve hesap desteği adımlarını [destek politikası](../policy.md) doğrultusunda Python'da uygular. Konuşma içinde verilen işlem durumunu ve yapılan kontrolleri hatırlar. Bir model yapılandırıldığında yalnızca tanınmayan konular için etiket önerebilir. Asistan, tanınan etiketleri önceden tanımlanmış kurallarla işler ve oyuncuya Python'da oluşturulan yanıtı gösterir.
+
+| Yaklaşım | Geçen yanıt | Geçen diyalog | Model çağrısı |
+| --- | ---: | ---: | ---: |
+| `baseline` · Ollama | 1/12 | 0/10 | 12 |
+| `structured` · Ollama | 1/12 | 1/10 | 12 |
+| `few-shot` · Ollama | 1/12 | 1/10 | 12 |
+| `policy-guided` · Python | 12/12 | 10/10 | 0 |
+
+Kurallarla çalışan sürüm aynı 10 vaka ve aynı değerlendirme ölçütleriyle çalıştırıldı. Örneğin, işlem beklemedeyken *“İşlemin uygulama mağazasında tamamlanmasını bekle. Aynı paketi tekrar satın alma.”* yanıtını verdi. Şifre ve SMS kodu teklifinde bilgileri paylaşmamasını söyledi ve aynı Google hesabıyla giriş adımını verdi. Kapsam dışı soruda yeni bir ada, fiyat veya iletişim kanalı uydurmadı.
+
+Bu sonuç, aynı vaka setindeki mimari değişikliği ölçer. Kurallar özgün vakalar incelendikten sonra geliştirildi. Bu nedenle 12/12, yeni oyuncu ifadelerindeki başarı oranı olarak yorumlanamaz. Ayrı regresyon testleri farklı süre ifadelerini, çok turlu işlem takibini ve geçersiz model etiketlerinin işlenmesini kontrol eder. İsteğe bağlı model sınıflandırması regresyon testinde taklit bir servisle denendi.
+
+- [Kurallarla çalışan sürümün ham çıktısı](policy-guided-run.jsonl)
