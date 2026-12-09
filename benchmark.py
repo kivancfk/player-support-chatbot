@@ -10,8 +10,8 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from chatbot import ChatError, add_model_args, create_client
-from prompts import ROOT, VARIANTS, system_prompt
+from chatbot import ChatError, ChatSession, add_model_args, create_client
+from prompts import CHAT_VARIANTS, POLICY_GUIDED, ROOT, VARIANTS, system_prompt
 
 
 def run_benchmark(client, cases, variants, output, request_interval=0.0) -> int:
@@ -19,37 +19,40 @@ def run_benchmark(client, cases, variants, output, request_interval=0.0) -> int:
     errors = 0
     next_request = 0.0
     started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    def complete(messages):
+        nonlocal next_request
+        remaining = next_request - time.monotonic()
+        if remaining > 0:
+            time.sleep(remaining)
+        next_request = time.monotonic() + request_interval
+        return client.complete(messages)
+
     for case_index, case in enumerate(cases):
         # Rotate the first variant between cases to reduce ordering effects.
         offset = case_index % len(variants)
         for variant in variants[offset:] + variants[:offset]:
             prompt = prompts[variant]
-            messages = [{"role": "system", "content": prompt}]
+            session = ChatSession(variant, complete if client else None)
             record = {
                 "case_id": case["id"],
                 "variant": variant,
-                "provider": client.provider,
-                "requested_model": client.model,
-                "temperature": client.temperature,
-                "max_tokens": client.max_tokens,
+                "provider": client.provider if client else None,
+                "requested_model": client.model if client else None,
+                "temperature": client.temperature if client else None,
+                "max_tokens": client.max_tokens if client else None,
                 "started_at_utc": started_at,
                 "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
                 "turns": [],
             }
             for turn in case["turns"]:
-                messages.append({"role": "user", "content": turn["player"]})
-                remaining = next_request - time.monotonic()
-                if remaining > 0:
-                    time.sleep(remaining)
-                next_request = time.monotonic() + request_interval
                 try:
-                    reply = client.complete(messages)
+                    reply = session.reply(turn["player"])
                 except ChatError as exc:
                     record["turns"].append({**turn, "error": str(exc)})
                     errors += 1
                     break
                 record["turns"].append({**turn, "reply": asdict(reply)})
-                messages.append({"role": "assistant", "content": reply.text})
             print(json.dumps(record, ensure_ascii=False), file=output, flush=True)
             print(f"{case['id']} / {variant}", file=sys.stderr, flush=True)
     return errors
@@ -60,7 +63,7 @@ def main() -> int:
     add_model_args(parser)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="Yalnızca belirtilen vakaları dene.")
-    parser.add_argument("--variant", choices=VARIANTS, action="append")
+    parser.add_argument("--variant", choices=CHAT_VARIANTS, action="append")
     parser.add_argument(
         "--request-interval",
         type=float,
@@ -70,14 +73,15 @@ def main() -> int:
     args = parser.parse_args()
     if not math.isfinite(args.request_interval) or args.request_interval < 0:
         parser.error("--request-interval sıfır veya pozitif bir sayı olmalıdır.")
-    client = create_client(args, parser)
+    variants = tuple(dict.fromkeys(args.variant or VARIANTS))
+    needs_model = bool(args.model) or any(variant != POLICY_GUIDED for variant in variants)
+    client = create_client(args, parser) if needs_model else None
     cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
     if args.case:
         unknown = set(args.case) - {case["id"] for case in cases}
         if unknown:
             parser.error(f"Bilinmeyen vaka: {', '.join(sorted(unknown))}")
         cases = [case for case in cases if case["id"] in args.case]
-    variants = tuple(dict.fromkeys(args.variant or VARIANTS))
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     try:
