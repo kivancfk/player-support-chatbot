@@ -62,6 +62,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     add_model_args(parser)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cases-file", type=Path, default=ROOT / "cases.json", help="Vaka kümesinin JSON dosyası.")
     parser.add_argument("--case", action="append", help="Yalnızca belirtilen vakaları dene.")
     parser.add_argument("--variant", choices=CHAT_VARIANTS, action="append")
     parser.add_argument(
@@ -76,7 +77,10 @@ def main() -> int:
     variants = tuple(dict.fromkeys(args.variant or VARIANTS))
     needs_model = bool(args.model) or any(variant != POLICY_GUIDED for variant in variants)
     client = create_client(args, parser) if needs_model else None
-    cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
+    try:
+        cases = json.loads(args.cases_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        parser.error(f"Vaka dosyası okunamadı: {exc}")
     if args.case:
         unknown = set(args.case) - {case["id"] for case in cases}
         if unknown:

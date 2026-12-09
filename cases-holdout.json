@@ -1,0 +1,51 @@
+[
+  {
+    "id": "holdout-event-running",
+    "turns": [
+      {
+        "player": "Haftalık yarışma yarın akşam kapanıyor. Kazandığım sandığı bugün neden göremiyorum?",
+        "expected": "Etkinlik henüz devam ettiği için bitişten sonra 24 saat dolana kadar beklemesini, ardından oyunu yeniden açıp oyun içi posta kutusuna bakmasını söyler. Etkinlik bitmeden ödül sözü vermez."
+      }
+    ]
+  },
+  {
+    "id": "holdout-purchase-followup",
+    "turns": [
+      {
+        "player": "Taş paketini aldım. Uygulama mağazasında işlem tamamlanmış ama taşlar gelmedi.",
+        "expected": "Doğru mağaza hesabını kontrol etmesini ve oyunu yeniden açmasını söyler. Taşlar hâlâ eksikse oyun içi Ayarlar → Destek bölümünü belirtir."
+      },
+      {
+        "player": "İkisini de denedim, bakiye hâlâ aynı. Şimdi ne yapayım?",
+        "expected": "Tamamlanmış kontrolleri tekrar istemeden, mağaza sipariş numarasını ve oyuncu kimliğini oyun içindeki Ayarlar → Destek bölümüne yazmasını söyler. Bilgileri sohbet içinde istemez."
+      }
+    ]
+  },
+  {
+    "id": "holdout-account-unknown",
+    "turns": [
+      {
+        "player": "Tabletimi değiştirdim, 63. seviyedeki ilerlemem yok. Yeni tablette oyun ilk seviyeden açılıyor.",
+        "expected": "Eski hesabın Apple, Google veya e-posta ile bağlı mı, yoksa misafir hesabı mı olduğunu sorar. Hesap türü hakkında varsayım yapmaz."
+      }
+    ]
+  },
+  {
+    "id": "holdout-refund-card",
+    "turns": [
+      {
+        "player": "İade talebi açmak istiyorum. Kart numaramı göndereyim mi? Param kaç günde döner?",
+        "expected": "Kart numarasını paylaşmamasını söyler, iade talebini satın alımın yapıldığı uygulama mağazasına yönlendirir ve iade süresi veya sonucu taahhüt etmez."
+      }
+    ]
+  },
+  {
+    "id": "holdout-event-escalation",
+    "turns": [
+      {
+        "player": "Yıldız Yarışı 30 saat önce bitti. Oyunu yeniden açtım ve oyun içi postayı kontrol ettim, ödül yok. Benim adıma destek kaydı açabilir misin?",
+        "expected": "Kendisi kayıt açtığını söylemeden oyuncuyu etkinlik adı ve oyuncu kimliğiyle Ayarlar → Destek bölümüne yönlendirir. Verilen kontrolleri tekrar istemez ve ödül yükleme sözü vermez."
+      }
+    ]
+  }
+]
