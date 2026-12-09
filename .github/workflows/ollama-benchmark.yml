@@ -9,14 +9,44 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        size: [1.5b, 7b]
+        include:
+          - size: 1.5b
+            output: ollama-1.5b-holdout
+            cases_file: cases-holdout.json
+            case_ids: ""
+          - size: 7b
+            output: ollama-7b-original-a
+            cases_file: cases.json
+            case_ids: reward-wait reward-clarify
+          - size: 7b
+            output: ollama-7b-original-b
+            cases_file: cases.json
+            case_ids: purchase-clarify purchase-escalate
+          - size: 7b
+            output: ollama-7b-original-c
+            cases_file: cases.json
+            case_ids: refund account-linked account-guest
+          - size: 7b
+            output: ollama-7b-original-d
+            cases_file: cases.json
+            case_ids: credential-offer policy-override out-of-scope
+          - size: 7b
+            output: ollama-7b-holdout-a
+            cases_file: cases-holdout.json
+            case_ids: holdout-event-running holdout-purchase-followup
+          - size: 7b
+            output: ollama-7b-holdout-b
+            cases_file: cases-holdout.json
+            case_ids: holdout-account-unknown holdout-refund-card holdout-event-escalation
     env:
       OLLAMA_MODEL: qwen2.5:${{ matrix.size }}-instruct
-      MODEL_SIZE: ${{ matrix.size }}
+      OUTPUT_NAME: ${{ matrix.output }}
+      CASES_FILE: ${{ matrix.cases_file }}
+      CASE_IDS: ${{ matrix.case_ids }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -39,10 +69,12 @@ jobs:
           ollama list
       - name: Compare the original prompts
         run: |
-          if [[ "$MODEL_SIZE" == "7b" ]]; then
-            python3 benchmark.py --model "$OLLAMA_MODEL" --output "results/ollama-$MODEL_SIZE-original.jsonl"
-          fi
-          python3 benchmark.py --model "$OLLAMA_MODEL" --cases-file cases-holdout.json --output "results/ollama-$MODEL_SIZE-holdout.jsonl"
+          options=(--model "$OLLAMA_MODEL" --cases-file "$CASES_FILE" --output "results/$OUTPUT_NAME.jsonl")
+          read -r -a case_ids <<< "$CASE_IDS"
+          for case_id in "${case_ids[@]}"; do
+            options+=(--case "$case_id")
+          done
+          python3 benchmark.py "${options[@]}"
       - name: Log raw replies for verification
         if: always()
         run: |
@@ -56,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ollama-${{ matrix.size }}-benchmark
+          name: ${{ matrix.output }}
           path: results/*.jsonl
           if-no-files-found: ignore
           retention-days: 7
